@@ -84,11 +84,17 @@ def check_f1(dedicated_csv: Path) -> Dict[str, object]:
             if cls == "READ" or cmd == "SELECT":
                 select_audit_rows.append(row)
 
-    required_classes = {"WRITE", "DDL", "ROLE", "MISC_SET"}
+    required_classes = {"WRITE", "DDL", "ROLE"}
     missing_classes = sorted(required_classes - classes_found)
     has_alter_system = "ALTER SYSTEM" in commands_found
     has_grant = "GRANT" in commands_found
     has_revoke = "REVOKE" in commands_found
+    # Pada pgAudit 18, konfigurasi `misc_set` menulis label CLASS='MISC' dengan COMMAND='SET'/'RESET'
+    has_misc_set = ("MISC_SET" in classes_found) or (
+        "MISC" in classes_found and "SET" in commands_found
+    )
+    if not has_misc_set:
+        missing_classes.append("MISC_SET (CLASS=MISC + COMMAND=SET)")
     no_select = len(select_audit_rows) == 0
 
     passed = (
@@ -97,6 +103,7 @@ def check_f1(dedicated_csv: Path) -> Dict[str, object]:
         and has_alter_system
         and has_grant
         and has_revoke
+        and has_misc_set
         and no_select
     )
     return {
@@ -108,6 +115,7 @@ def check_f1(dedicated_csv: Path) -> Dict[str, object]:
         "has_alter_system": has_alter_system,
         "has_grant": has_grant,
         "has_revoke": has_revoke,
+        "has_set_misc": has_misc_set,
         "select_count": len(select_audit_rows),
     }
 
@@ -197,10 +205,10 @@ def run_self_test() -> int:
         with day1.open("w", encoding="utf-8", newline="") as f:
             csv.writer(f).writerows(rows_day1)
 
-        # Hari 2 (simulasi rotasi harian: MISC_SET & ALTER SYSTEM)
+        # Hari 2 (simulasi rotasi harian: MISC_SET -> CLASS=MISC, COMMAND=SET & ALTER SYSTEM)
         day2 = log_dir / "postgresql-2026-12-31.csv"
         rows_day2 = [
-            make_csvlog_row("2026-12-31 00:01:00.050 WIB", "postgres", "core_db", "6954b2c3.2001", 1, 'AUDIT: SESSION,1,1,MISC_SET,SET,,,"SET work_mem = ''16MB'';","<not logged>"'),
+            make_csvlog_row("2026-12-31 00:01:00.050 WIB", "postgres", "core_db", "6954b2c3.2001", 1, 'AUDIT: SESSION,1,1,MISC,SET,,,"SET work_mem = ''16MB'';","<not logged>"'),
             make_csvlog_row("2026-12-31 00:01:05.120 WIB", "postgres", "core_db", "6954b2c3.2001", 2, 'AUDIT: SESSION,2,1,DDL,ALTER SYSTEM,,,"ALTER SYSTEM SET work_mem = ''8MB'';","<not logged>"'),
         ]
         with day2.open("w", encoding="utf-8", newline="") as f:

@@ -5,8 +5,8 @@ Wants=postgresql.service
 
 [Service]
 Type=simple
-User=edjie
-Group=postgres
+User=root
+Group=root
 WorkingDirectory=/opt/thesis-audit/agent
 ExecStart=/usr/bin/python3 /opt/thesis-audit/agent/pgaudit_to_csv.py \
     --log-dir /var/lib/postgresql/18/main/log \
