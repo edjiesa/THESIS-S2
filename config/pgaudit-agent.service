@@ -1,0 +1,28 @@
+[Unit]
+Description=Agen Pembaca Log Audit PostgreSQL pgAudit (pgaudit_to_csv.py)
+After=network-online.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=edjie
+Group=postgres
+WorkingDirectory=/opt/thesis-audit/agent
+ExecStart=/usr/bin/python3 /opt/thesis-audit/agent/pgaudit_to_csv.py \
+    --log-dir /var/lib/postgresql/18/main/log \
+    --output /var/lib/pgaudit-agent/pgaudit_dedicated.csv \
+    --fingerprint-output /var/lib/pgaudit-agent/pgaudit_fingerprinted.csv \
+    --fabric-queue /var/lib/pgaudit-agent/fabric_queue.jsonl \
+    --state-file /var/lib/pgaudit-agent/agent_state.json \
+    --follow \
+    --poll-interval 0.5
+Restart=on-failure
+RestartSec=3
+StandardOutput=journal
+StandardError=journal
+
+# Keamanan minimal: agen hanya membaca csvlog & menulis ke /var/lib/pgaudit-agent
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target
